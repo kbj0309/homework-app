@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f7">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="숙제">
+<title>숙제</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<style>
+/* Plan: iOS grouped-list look, system font, one blue accent, glass only on the tab bar and sheet chrome. */
+:root{color-scheme:light dark;--bg:#f2f2f7;--cell:#fff;--label:#000;--label2:rgba(60,60,67,.73);--label3:rgba(60,60,67,.3);--sep:rgba(60,60,67,.2);--fill:rgba(120,120,128,.16);--accent:#0071ec;--accent-text:#0062ce;--red:#d70015;--green:#1e7b34;--orange:#a05a00;--glass:rgba(249,249,249,.78);--ease:cubic-bezier(.32,.72,0,1)}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--cell:#1c1c1e;--label:#fff;--label2:rgba(235,235,245,.62);--label3:rgba(235,235,245,.3);--sep:rgba(84,84,88,.6);--fill:rgba(120,120,128,.3);--accent:#0974df;--accent-text:#4aa3ff;--red:#ff6961;--green:#30d158;--orange:#ff9f0a;--glass:rgba(28,28,30,.78)}}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+body{margin:0;background:var(--bg);color:var(--label);font:1.0625rem/1.35 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI","Malgun Gothic",Roboto,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;touch-action:manipulation;user-select:none;-webkit-user-select:none;cursor:pointer}
+input,select{font:inherit;font-size:1.0625rem;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.app{min-height:100dvh;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px calc(env(safe-area-inset-bottom,0px) + 96px);max-width:560px;margin:0 auto}
+.top{display:flex;align-items:flex-end;justify-content:space-between;min-height:52px;margin-bottom:12px}
+.top h1{font-size:2.125rem;line-height:1.1;letter-spacing:-.02em;margin:0;font-weight:700}
+.top p{margin:0 0 2px;color:var(--label2);font-size:.9375rem}
+.add{width:44px;height:44px;border-radius:22px;background:var(--accent);color:#fff;display:grid;place-items:center;transition:transform .12s ease-out}
+.add:active,.btn:active,.tab:active{transform:scale(.96)}
+.view[hidden]{display:none}
+.sec{margin:20px 4px 8px;color:var(--label2);font-size:.8125rem;font-weight:600}
+.group{background:var(--cell);border-radius:14px;overflow:hidden}
+.empty{padding:28px 20px;text-align:center;color:var(--label2);font-size:.9375rem}
+.empty .btn{margin-top:14px}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;background:var(--fill);color:var(--accent-text);font-weight:600;transition:transform .12s ease-out}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.danger{color:var(--red)}
+</style>
+<div class="app">
+  <header class="top">
+    <div><p id="sub"></p><h1 id="title">오늘</h1></div>
+    <button class="add" id="add" aria-label="추가"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M11 4v14M4 11h14"/></svg></button>
+  </header>
+
+  <style>
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{background:var(--cell);border-radius:14px;padding:14px 16px}
+  .stat small{display:block;color:var(--label2);font-size:.8125rem}
+  .stat b{display:block;font-size:1.5rem;white-space:nowrap;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums}
+  .stat.wide{grid-column:1/3;display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .stat.wide b{font-size:1.0625rem;letter-spacing:0;margin:0}
+  .stat.wide span{color:var(--label2);font-size:.9375rem;white-space:nowrap}
+  </style>
+  <section class="view" id="v-today">
+    <div class="stats">
+      <div class="stat"><small>남은 숙제</small><b id="s-count">0개</b></div>
+      <div class="stat"><small>남은 예상 시간</small><b id="s-time">0분</b></div>
+      <div class="stat wide"><div><small>다음 학원</small><b id="s-class"></b></div><span id="s-class-in"></span></div>
+      <div class="stat wide" id="s-dday-box" hidden><div><small id="s-dday-name"></small><b id="s-dday-date"></b></div><span id="s-dday-left"></span></div>
+    </div>
+    <div class="sec">급한 순서</div>
+    <div class="group" id="today-list"></div>
+  </section>
+
+  <style>
+  .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--fill);border-radius:10px;padding:2px;margin-bottom:4px}
+  .seg button{min-height:36px;border-radius:8px;font-size:.9375rem;font-weight:600;color:var(--label)}
+  .seg button[aria-pressed=true]{background:var(--cell);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .row{display:flex;align-items:center;gap:12px;padding:0 16px 0 6px;min-height:60px;position:relative}
+  .row+.row::before{content:"";position:absolute;left:56px;right:0;top:0;border-top:.5px solid var(--sep)}
+  .check{width:48px;height:48px;display:grid;place-items:center;flex:none}
+  .check i{width:26px;height:26px;border-radius:13px;border:2px solid var(--label3);display:grid;place-items:center;transition:transform .16s ease-out,background .16s,border-color .16s;font-style:normal;font-size:.6875rem;font-weight:700;color:var(--label2)}
+  .check:active i{transform:scale(.88)}
+  .row.done .check i{background:var(--green);border-color:var(--green);color:#fff}
+  .body{flex:1;min-width:0;text-align:left;padding:10px 0;min-height:60px;display:flex;flex-direction:column;justify-content:center}
+  .body b{font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .body span{color:var(--label2);font-size:.8125rem;display:block}
+  .row.done .body b{color:var(--label2);text-decoration:line-through}
+  .due{font-size:.8125rem;font-weight:600;color:var(--label2);white-space:nowrap}
+  .due.late{color:var(--red)} .due.soon{color:var(--orange)}
+  </style>
+  <section class="view" id="v-tasks" hidden>
+    <div class="seg" role="group" aria-label="보기">
+      <button id="seg-open" aria-pressed="true">진행 중</button><button id="seg-done" aria-pressed="false">완료</button>
+    </div>
+    <div id="task-groups"></div>
+  </section>
+
+  <style>
+  .drow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;min-height:60px;width:100%;text-align:left;position:relative}
+  .drow+.drow::before{content:"";position:absolute;left:16px;right:0;top:0;border-top:.5px solid var(--sep)}
+  .drow b{display:block;font-weight:600}
+  .drow span{color:var(--label2);font-size:.8125rem}
+  .drow em{font-style:normal;font-size:1.375rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .drow.past em{color:var(--label2);font-size:1.0625rem}
+  </style>
+  <section class="view" id="v-dday" hidden>
+    <div class="group" id="dday-list"></div>
+  </section>
+</div>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:8px 16px calc(env(safe-area-inset-bottom,0px) + 10px);pointer-events:none}
+.tabs nav{pointer-events:auto;display:grid;grid-template-columns:repeat(3,1fr);width:min(360px,100%);background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-radius:28px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.14),inset 0 0 0 .5px var(--sep)}
+.tab{min-height:52px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.6875rem;font-weight:600;color:var(--label2);transition:transform .12s ease-out}
+.tab[aria-current=page]{color:var(--accent-text);background:var(--fill)}
+@media (prefers-reduced-transparency:reduce){.tabs nav,.sheet{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--cell)}}
+</style>
+<div class="tabs"><nav aria-label="탭">
+  <button class="tab" data-view="today" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>오늘</button>
+  <button class="tab" data-view="tasks"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5h10M9 12h10M9 17.5h10"/><path d="M4.5 6.5l.9.9 1.6-1.8M4.5 12l.9.9 1.6-1.8M4.5 17.5l.9.9 1.6-1.8"/></svg>숙제</button>
+  <button class="tab" data-view="dday"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>D-day</button>
+</nav></div>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.36);opacity:0;pointer-events:none;transition:opacity .3s ease}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;max-height:92dvh;display:flex;flex-direction:column;background:var(--bg);border-radius:22px 22px 0 0;transform:translateY(105%);transition:transform .38s var(--ease);box-shadow:0 -8px 30px rgba(0,0,0,.18);visibility:hidden}
+.sheet.on{transform:translateY(0);visibility:visible}
+.sheet.drag{transition:none}
+.grab{padding:8px 0 4px;touch-action:none;cursor:grab}
+.grab::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:var(--label3);margin:0 auto}
+.shead{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 8px;touch-action:none}
+.shead h2{margin:0;font-size:1.0625rem;font-weight:600}
+.shead button{min-width:64px;min-height:44px;color:var(--accent-text);font-weight:600}
+.sbody{overflow-y:auto;overscroll-behavior:contain;padding:4px 16px calc(env(safe-area-inset-bottom,0px) + 24px)}
+.field{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 16px;position:relative}
+.field+.field::before{content:"";position:absolute;left:16px;right:0;top:0;border-top:.5px solid var(--sep)}
+.field label{flex:none;width:104px;white-space:nowrap;color:var(--label2);font-size:.9375rem}
+.field input,.field select{flex:1;min-width:0;border:0;background:none;outline:0;min-height:44px;text-align:right}
+.field input[type=text]{text-align:left}
+.field input:focus-visible,.field select:focus-visible{outline:2px solid var(--accent);border-radius:8px}
+.timer{text-align:center;padding:18px 0 6px}
+.timer b{display:block;font-size:2.75rem;letter-spacing:-.02em;font-variant-numeric:tabular-nums;font-weight:700}
+.timer span{color:var(--label2);font-size:.9375rem}
+.actions{display:grid;gap:10px;margin-top:16px}
+.actions.two{grid-template-columns:1fr 1fr}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--label);color:var(--bg);border-radius:14px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:8px;font-size:.9375rem;transition:opacity .2s,transform .3s var(--ease),visibility 0s .3s;white-space:nowrap;visibility:hidden}
+.toast.on{visibility:visible;transition-delay:0s;opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{min-height:36px;padding:0 10px;font-weight:700}
+</style>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <div class="grab" id="grab"></div>
+  <div class="shead" id="shead"><button id="s-cancel">취소</button><h2 id="sheet-title"></h2><button id="s-save">저장</button></div>
+  <div class="sbody" id="sbody"></div>
+</div>
+<div class="toast" id="toast" role="status"><span id="toast-text"></span><button id="toast-undo">실행 취소</button></div>
+
+<script type="module">
+// ---------- constants ----------
+const WEEK = ["일","월","화","수","목","금","토"];
+// 학원 시간표 (요일: [시작, 과목])
+const ACADEMY = {5:[["18:00","정보"],["21:00","물리"]],6:[["13:00","수학 정규"],["16:00","지구과학"],["19:00","영어"],["22:00","생명 클리닉"]],0:[["09:30","국어"],["13:00","생명"],["16:00","화학"],["19:00","수학 문풀"]]};
+// 과목 기본값: 예상 분, 나눠 하는 횟수, 수업 요일(숙제 마감)
+const SUBJECTS = [["정보",90,1,5],["물리",210,1,5],["수학 정규",210,4,6],["지구과학",90,1,6],["영어",30,1,6],["생명",90,1,0],["화학",90,1,0],["국어",210,7,0],["수학 문풀",105,7,0],["학교",30,1,null],["기타",30,1,null]];
+const SCHOOL_DATES = [["방학식","2026-12-31"],["중간 개학","2027-02-01"],["종업식","2027-02-05"],["개학","2027-03-02"]];
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v); } for (const c of kids.flat()) if (c != null && c !== false) e.append(c); return e; };
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+const daysTo = s => Math.round((parse(s) - today()) / 864e5);
+const mins = m => { m = Math.round(m); return m >= 60 ? Math.floor(m / 60) + "시간" + (m % 60 ? " " + (m % 60) + "분" : "") : m + "분"; };
+const dateWord = s => { const d = parse(s); return (d.getMonth() + 1) + "월 " + d.getDate() + "일 (" + WEEK[d.getDay()] + ")"; };
+const dueWord = n => n < 0 ? -n + "일 지남" : n === 0 ? "오늘" : n === 1 ? "내일" : n + "일 남음";
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const nextWeekday = wd => { const d = today(); d.setDate(d.getDate() + ((wd - d.getDay() + 7) % 7 || 7)); return ymd(d); };
+const left = t => t.minutes * (t.parts - t.done) / t.parts;
+
+// ---------- state + storage ----------
+let S = { tasks: [], ddays: [] }, view = "today", showDone = false, running = null, form = null, tick = 0;
+const LS = "hw-app-v1";
+const local = { load() { try { return JSON.parse(localStorage.getItem(LS)) || null; } catch { return null; } }, write() { try { localStorage.setItem(LS, JSON.stringify({ S, running })); } catch {} } };
+const kept = local.load(); if (kept) { S = kept.S || S; running = kept.running || null; }
+const persist = () => local.write();   // everything lives in this browser's localStorage
+
+// ---------- rendering ----------
+const dueClass = n => n < 0 ? "due late" : n <= 1 ? "due soon" : "due";
+const taskRow = t => { const done = t.done >= t.parts, n = daysTo(t.due);
+  return h("div", { class: "row" + (done ? " done" : "") },
+    h("button", { class: "check", "aria-label": done ? t.title + " 완료됨, 되돌리기" : t.title + (t.parts > 1 ? " 한 번 완료" : " 완료"), onclick: () => step(t) }, h("i", {}, done ? "✓" : t.parts > 1 ? t.done + "/" + t.parts : "")),
+    h("button", { class: "body", onclick: () => openTask(t) }, h("b", {}, t.title), h("span", {}, t.subject + " · " + (done ? "실제 " + mins(t.spent / 60) : mins(left(t)) + " 남음") + (running?.id === t.id ? " · 재는 중" : ""))),
+    done ? null : h("span", { class: dueClass(n) }, dueWord(n))); };
+const open = () => S.tasks.filter(t => t.done < t.parts).sort((a, b) => a.due.localeCompare(b.due) || a.createdAt - b.createdAt);
+function nextClass() { const now = new Date(); for (let i = 0; i < 8; i++) { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i); for (const [time, name] of ACADEMY[d.getDay()] || []) { const at = new Date(d); at.setHours(+time.slice(0, 2), +time.slice(3)); if (at > now) return { at, label: WEEK[d.getDay()] + " " + time + " " + name }; } } }
+function render() {
+  const now = new Date(), o = open();
+  $("title").textContent = { today: "오늘", tasks: "숙제", dday: "D-day" }[view];
+  $("sub").textContent = view === "today" ? (now.getMonth() + 1) + "월 " + now.getDate() + "일 " + WEEK[now.getDay()] + "요일" : view === "tasks" ? "진행 중 " + o.length + "개" : "남은 날";
+  for (const v of ["today", "tasks", "dday"]) $("v-" + v).hidden = v !== view;
+  document.querySelectorAll(".tab").forEach(b => b.dataset.view === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  // today
+  $("s-count").textContent = o.length + "개"; $("s-time").textContent = mins(o.reduce((s, t) => s + left(t), 0));
+  const nc = nextClass(), gap = Math.max(0, (nc.at - now) / 6e4);
+  $("s-class").textContent = nc.label; $("s-class-in").textContent = gap >= 1440 ? Math.floor(gap / 1440) + "일 " + Math.floor(gap % 1440 / 60) + "시간 후" : mins(gap) + " 후";
+  const nd = S.ddays.filter(d => daysTo(d.date) >= 0).sort((a, b) => a.date.localeCompare(b.date))[0];
+  $("s-dday-box").hidden = !nd; if (nd) { $("s-dday-name").textContent = nd.name + "까지"; $("s-dday-date").textContent = dateWord(nd.date); $("s-dday-left").textContent = daysTo(nd.date) ? "D-" + daysTo(nd.date) : "오늘"; }
+  $("today-list").replaceChildren(...(o.length ? o.slice(0, 6).map(taskRow) : [h("div", { class: "empty" }, "남은 숙제가 없어.", h("div", {}, h("button", { class: "btn", onclick: fillWeek }, "이번 주 학원 숙제 채우기")))]));
+  // tasks
+  $("seg-open").setAttribute("aria-pressed", !showDone); $("seg-done").setAttribute("aria-pressed", showDone);
+  const list = showDone ? S.tasks.filter(t => t.done >= t.parts).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0)) : o, groups = new Map();
+  for (const t of list) groups.set(t.subject, [...(groups.get(t.subject) || []), t]);
+  $("task-groups").replaceChildren(...(list.length ? [...groups].flatMap(([name, ts]) => [h("div", { class: "sec" }, name + " · " + (showDone ? ts.length + "개" : mins(ts.reduce((s, t) => s + left(t), 0)))), h("div", { class: "group" }, ts.map(taskRow))])
+    : [h("div", { class: "group", style: "margin-top:16px" }, h("div", { class: "empty" }, showDone ? "아직 끝낸 숙제가 없어." : "진행 중인 숙제가 없어.", showDone ? null : h("div", {}, h("button", { class: "btn", onclick: fillWeek }, "이번 주 학원 숙제 채우기"))))]));
+  // d-day
+  const dd = [...S.ddays].sort((a, b) => (daysTo(a.date) < 0) - (daysTo(b.date) < 0) || a.date.localeCompare(b.date));
+  $("dday-list").replaceChildren(...(dd.length ? dd.map(d => { const n = daysTo(d.date); return h("button", { class: "drow" + (n < 0 ? " past" : ""), onclick: () => openDday(d) }, h("div", {}, h("b", {}, d.name), h("span", {}, dateWord(d.date))), h("em", {}, n < 0 ? -n + "일 지남" : n === 0 ? "오늘" : "D-" + n)); })
+    : [h("div", { class: "empty" }, "등록한 날짜가 없어.", h("div", {}, h("button", { class: "btn", onclick: fillSchool }, "학사 일정 넣기")))]));
+}
+
+// ---------- actions ----------
+let undo = null, toastTimer = 0;
+function toast(text, fn) { undo = fn; $("toast-text").textContent = text; $("toast-undo").hidden = !fn; $("toast").classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("on"), 4000); }
+$("toast-undo").onclick = () => { undo?.(); undo = null; $("toast").classList.remove("on"); };
+function step(t) { const before = { ...t }; if (t.done >= t.parts) { t.done = t.parts - 1; t.completedAt = null; } else { t.done++; if (t.done >= t.parts) { t.completedAt = Date.now(); if (running?.id === t.id) stopTimer(); } }
+  persist(); render(); if (t.done >= t.parts) toast("완료: " + t.title, () => { Object.assign(t, before); persist(); render(); }); }
+function stopTimer() { if (!running) return; const t = S.tasks.find(x => x.id === running.id); if (t) { t.spent = (t.spent || 0) + Math.round((Date.now() - running.at) / 1000); persist(); } running = null; persist(); }
+function fillWeek() { const have = new Set(open().map(t => t.subject)), made = [];
+  for (const [subject, minutes, parts, wd] of SUBJECTS) if (wd != null && !have.has(subject)) { const t = { id: uid(), subject, title: subject + " 숙제", minutes, parts, done: 0, due: nextWeekday(wd), spent: 0, createdAt: Date.now() + made.length, completedAt: null }; S.tasks.push(t); made.push(t); persist(); }
+  render(); toast(made.length ? made.length + "개 추가했어" : "이미 다 들어 있어", made.length ? () => { for (const t of made) { S.tasks = S.tasks.filter(x => x.id !== t.id); persist(); } render(); } : null); }
+function fillSchool() { for (const [name, date] of SCHOOL_DATES) { const d = { id: uid(), name, date }; S.ddays.push(d); persist(); } render(); }
+
+// ---------- sheet ----------
+const sheet = $("sheet"), scrim = $("scrim");
+function show(title, body, onSave) { $("sheet-title").textContent = title; $("sbody").replaceChildren(...body); $("s-save").hidden = !onSave; $("s-save").onclick = onSave; sheet.style.transform = ""; sheet.classList.add("on"); scrim.classList.add("on"); }
+function hide() { sheet.style.transform = ""; sheet.classList.remove("on", "drag"); scrim.classList.remove("on"); form = null; clearInterval(tick); document.activeElement?.blur?.(); }
+$("s-cancel").onclick = hide; scrim.onclick = hide;
+addEventListener("keydown", e => e.key === "Escape" && hide());
+// drag to dismiss: follows the finger 1:1, resists upward, and decides by where the flick is going
+for (const el of [$("grab"), $("shead")]) { let y0 = 0, y = 0, hist = [];
+  el.addEventListener("pointerdown", e => { if (e.target.closest("button")) return; el.setPointerCapture(e.pointerId); y0 = e.clientY; y = 0; hist = [[e.timeStamp, 0]]; sheet.classList.add("drag"); });
+  el.addEventListener("pointermove", e => { if (!el.hasPointerCapture(e.pointerId)) return; const d = e.clientY - y0; y = d >= 0 ? d : -(-d * 300 * .55) / (300 + .55 * -d); hist.push([e.timeStamp, y]); if (hist.length > 5) hist.shift(); sheet.style.transform = "translateY(" + y + "px)"; });
+  const end = e => { if (!el.hasPointerCapture(e.pointerId)) return; el.releasePointerCapture(e.pointerId); sheet.classList.remove("drag"); const [t0, p0] = hist[0], v = (y - p0) / Math.max(1, e.timeStamp - t0) * 1000, projected = y + v / 1000 * .998 / .002 * .25; if (projected > sheet.offsetHeight * .45) hide(); else sheet.style.transform = ""; };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end); }
+
+const field = (label, input) => h("div", { class: "field" }, h("label", { for: input.id }, label), input);
+function taskForm(t) { form = { kind: "task", id: t?.id || null };
+  const sub = h("select", { id: "f-subject" }, SUBJECTS.map(([n]) => h("option", { value: n, selected: (t?.subject || "정보") === n }, n)));
+  const title = h("input", { id: "f-title", type: "text", placeholder: "예: 프린트 3장", value: t?.title || "", enterkeyhint: "done", autocomplete: "off" });
+  const minutes = h("input", { id: "f-minutes", type: "number", inputmode: "numeric", min: 5, step: 5, value: t?.minutes ?? 90 });
+  const parts = h("input", { id: "f-parts", type: "number", inputmode: "numeric", min: 1, max: 14, value: t?.parts ?? 1 });
+  const due = h("input", { id: "f-due", type: "date", value: t?.due || nextWeekday(5) });
+  if (!t) sub.onchange = () => { const s = SUBJECTS.find(x => x[0] === sub.value); minutes.value = s[1]; parts.value = s[2]; if (s[3] != null) due.value = nextWeekday(s[3]); };
+  const save = () => { const s = SUBJECTS.find(x => x[0] === sub.value), p = Math.min(14, Math.max(1, +parts.value || 1));
+    const item = { id: t?.id || uid(), subject: sub.value, title: title.value.trim() || sub.value + " 숙제", minutes: Math.max(5, +minutes.value || s[1]), parts: p, done: Math.min(t?.done || 0, p), due: due.value || ymd(today()), spent: t?.spent || 0, createdAt: t?.createdAt || Date.now(), completedAt: t?.completedAt || null };
+    if (t) Object.assign(t, item); else S.tasks.push(item); persist(); hide(); render(); };
+  return { body: [h("div", { class: "group" }, field("과목", sub), field("내용", title), field("예상 시간(분)", minutes), field("나눠 하기(번)", parts), field("마감", due))], save }; }
+function openTask(t) { const f = taskForm(t), clock = h("b", {}, ""), note = h("span", {}, ""), toggle = h("button", { class: "btn primary" }, "");
+  const paint = () => { const live = running?.id === t.id, sec = (t.spent || 0) + (live ? (Date.now() - running.at) / 1000 : 0); clock.textContent = pad(Math.floor(sec / 3600)) + ":" + pad(Math.floor(sec / 60) % 60) + ":" + pad(Math.floor(sec) % 60); note.textContent = "예상 " + mins(t.minutes) + " · 실제 " + mins(sec / 60); toggle.textContent = live ? "멈추기" : "시간 재기"; };
+  toggle.onclick = () => { if (running?.id === t.id) stopTimer(); else { stopTimer(); running = { id: t.id, at: Date.now() }; persist(); } paint(); render(); };
+  const del = h("button", { class: "btn danger", onclick: () => { if (running?.id === t.id) running = null; S.tasks = S.tasks.filter(x => x.id !== t.id); persist(); hide(); render(); toast("삭제: " + t.title, () => { S.tasks.push(t); persist(); render(); }); } }, "삭제");
+  show("숙제", [h("div", { class: "timer" }, clock, note), h("div", { class: "actions two", style: "margin:0 0 16px" }, toggle, del), ...f.body], f.save); paint(); clearInterval(tick); tick = setInterval(paint, 1000); }
+function openDday(d) { form = { kind: "dday", id: d?.id || null };
+  const name = h("input", { id: "f-name", type: "text", placeholder: "예: 과제연구 발표", value: d?.name || "", enterkeyhint: "done", autocomplete: "off" }), date = h("input", { id: "f-date", type: "date", value: d?.date || ymd(today()) });
+  const save = () => { const item = { id: d?.id || uid(), name: name.value.trim() || "이름 없는 날", date: date.value || ymd(today()) }; if (d) Object.assign(d, item); else S.ddays.push(item); persist(); hide(); render(); };
+  const del = d ? h("div", { class: "actions" }, h("button", { class: "btn danger", onclick: () => { S.ddays = S.ddays.filter(x => x.id !== d.id); persist(); hide(); render(); toast("삭제: " + d.name, () => { S.ddays.push(d); persist(); render(); }); } }, "삭제")) : null;
+  show(d ? "D-day" : "새 D-day", [h("div", { class: "group" }, field("이름", name), field("날짜", date)), del], save); }
+
+// ---------- wiring ----------
+$("add").onclick = () => { if (view === "dday") openDday(null); else { const f = taskForm(null); show("새 숙제", f.body, f.save); } };
+$("seg-open").onclick = () => { showDone = false; render(); }; $("seg-done").onclick = () => { showDone = true; render(); };
+const go = v => { view = ["today", "tasks", "dday"].includes(v) ? v : "today"; if (location.hash.slice(1) !== view) history.replaceState(null, "", "#" + view); render(); scrollTo(0, 0); };
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => go(b.dataset.view));
+addEventListener("hashchange", () => go(location.hash.slice(1)));
+setInterval(() => { if (!sheet.classList.contains("on")) render(); }, 30000);
+go(location.hash.slice(1));
+</script>
+</body>
+</html>
